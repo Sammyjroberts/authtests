@@ -1,0 +1,241 @@
+services:
+  # Authentication Backend
+  postgres:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=kratos
+      - POSTGRES_USER=kratos
+      - POSTGRES_PASSWORD=secret
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - apisix
+
+  postgres-hydra:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=hydra
+      - POSTGRES_USER=hydra
+      - POSTGRES_PASSWORD=secret
+    volumes:
+      - postgres_hydra_data:/var/lib/postgresql/data
+    networks:
+      - apisix
+
+  # Hydra (OIDC Provider)
+  hydra-migrate:
+    image: oryd/hydra:latest
+    environment:
+      - DSN=postgres://hydra:secret@postgres-hydra:5432/hydra?sslmode=disable
+    command: migrate -c /etc/config/hydra/hydra.yml sql -e --yes
+    volumes:
+      - ./hydra:/etc/config/hydra
+    depends_on:
+      - postgres-hydra
+    networks:
+      - apisix
+
+  hydra:
+    image: oryd/hydra:latest
+    ports:
+      - "4444:4444"
+      - "4445:4445"
+    command: serve -c /etc/config/hydra/hydra.yml all --dev
+    volumes:
+      - ./hydra:/etc/config/hydra
+    environment:
+      - DSN=postgres://hydra:secret@postgres-hydra:5432/hydra?sslmode=disable
+      - URLS_SELF_ISSUER=http://127.0.0.1:4444/
+      - URLS_CONSENT=http://localhost:4455/consent
+      - URLS_LOGIN=http://localhost:4455/login
+      - URLS_LOGOUT=http://localhost:4455/logout
+      - HYDRA_ADMIN_URL=http://hydra:4445
+      - LOG_LEAK_SENSITIVE_VALUES=true
+    depends_on:
+      - hydra-migrate
+    networks:
+      apisix:
+        aliases:
+          - hydra
+          - hydra-internal
+  # Kratos (Identity Management)
+  kratos-migrate:
+    image: oryd/kratos:latest
+    environment:
+      - DSN=postgres://kratos:secret@postgres:5432/kratos?sslmode=disable
+    command: -c /etc/config/kratos/kratos.yml migrate sql -e --yes
+    volumes:
+      - ./kratos:/etc/config/kratos
+    depends_on:
+      - postgres
+    networks:
+      - apisix
+
+  kratos:
+    image: oryd/kratos:latest
+    ports:
+      - "4433:4433"
+      - "4434:4434"
+    environment:
+      - DSN=postgres://kratos:secret@postgres:5432/kratos?sslmode=disable
+      - LOG_LEVEL=trace
+    volumes:
+      - ./kratos:/etc/config/kratos
+    command: serve -c /etc/config/kratos/kratos.yml --dev --watch-courier
+    depends_on:
+      - kratos-migrate
+    networks:
+      - apisix
+
+  kratos-selfservice-ui:
+    image: oryd/kratos-selfservice-ui-node:latest
+    ports:
+      - "4455:4455"
+    environment:
+      - KRATOS_PUBLIC_URL=http://kratos:4433/
+      - KRATOS_BROWSER_URL=http://localhost:4433/
+      - PORT=4455
+      - SECURITY_MODE=cookie
+      - COOKIE_SECRET=changeme-please-use-long-secret
+      - CSRF_COOKIE_NAME=csrf-cookie
+      - CSRF_COOKIE_SECRET=changeme-please-use-long-csrf-secret
+      - HYDRA_ADMIN_URL=http://hydra:4445
+      - REMEMBER_CONSENT_SESSION_FOR_SECONDS=3600
+      - DANGEROUSLY_DISABLE_SECURE_CSRF_COOKIES=true
+    depends_on:
+      - kratos
+    networks:
+      - apisix
+
+  # ETCD for APISIX
+  etcd:
+    image: bitnami/etcd:3.6
+    restart: always
+    environment:
+      ETCD_DATA_DIR: /etcd_data
+      ETCD_ENABLE_V2: "true"
+      ALLOW_NONE_AUTHENTICATION: "yes"
+      ETCD_ADVERTISE_CLIENT_URLS: "http://etcd:2379"
+      ETCD_LISTEN_CLIENT_URLS: "http://0.0.0.0:2379"
+    ports:
+      - "2382:2379"
+    networks:
+      - apisix
+
+  # APISIX Gateway
+  apisix:
+    image: apache/apisix:latest
+    restart: always
+    volumes:
+      - ./apisix/config.yaml:/usr/local/apisix/conf/config.yaml:ro
+    environment:
+      - APISIX_STAND_ALONE=false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "localhost:host-gateway"
+    ports:
+      - "9080:9080"
+      - "9091:9091"
+      - "9443:9443"
+    depends_on:
+      - etcd
+    networks:
+      - apisix
+
+  # APISIX Dashboard
+  apisix-dashboard:
+    image: apache/apisix-dashboard:latest
+    restart: always
+    volumes:
+      - ./apisix/dashboard.yaml:/usr/local/apisix-dashboard/conf/conf.yaml
+    ports:
+      - "9000:9000"
+    depends_on:
+      - etcd
+    networks:
+      - apisix
+
+  # Mail catcher
+  mailslurper:
+    image: oryd/mailslurper:latest-smtps
+    ports:
+      - "4436:4436"
+      - "4437:4437"
+    networks:
+      - apisix
+  echo:
+    build:
+      context: ./services/echo # go.mod + main.go live here
+    # If you want to reuse the local binary instead of building, replace the
+    # above 'build:' block with:
+    # image: echo-test:latest
+    # and build it once with `docker build -t echo-test ./echo`
+    ports:
+      - "3001:3001" # expose to host for easy curl tests
+    environment:
+      - PORT=3001 # matches EXPOSE/ENV in Dockerfile
+    networks:
+      - apisix
+    healthcheck:
+      # optional but nice
+      test: [ "CMD", "wget", "--spider", "-q", "http://localhost:3001/ping" ]
+      interval: 10s
+      retries: 3
+
+  keto-migrate:
+    image: oryd/keto:latest
+    volumes:
+      - type: bind
+        source: ./keto
+        target: /home/ory
+    environment:
+      - LOG_LEVEL=debug
+      - DSN=postgres://keto:secret@postgres-keto:5432/keto?sslmode=disable&max_conns=20&max_idle_conns=4
+    command: [ "migrate", "up", "-y" ]
+    restart: on-failure
+    depends_on:
+      - postgres-kratos
+    networks:
+      - intranet
+
+  keto-perms:
+    image: oryd/keto:latest
+    volumes:
+      - type: bind
+        source: ./keto
+        target: /home/ory
+    environment:
+      - KETO_WRITE_REMOTE=keto:4467
+      - KETO_READ_REMOTE=keto:4466
+      - LOG_LEVEL=debug
+      - DSN=postgres://keto:secret@postgres-keto:5432/keto?sslmode=disable&max_conns=20&max_idle_conns=4
+    depends_on:
+      - postgres-kratos
+    networks:
+      - intranet
+
+  keto:
+    image: oryd/keto:latest
+    volumes:
+      - type: bind
+        source: ./keto
+        target: /home/ory
+    ports:
+      - "4466:4466"
+      - "4467:4467"
+    depends_on:
+      - keto-migrate
+    environment:
+      - DSN=postgres://keto:secret@postgres-keto:5432/keto?sslmode=disable&max_conns=20&max_idle_conns=4
+    networks:
+      - apisix
+    command: serve
+
+networks:
+  apisix:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  postgres_hydra_data:
+  etcd_data:

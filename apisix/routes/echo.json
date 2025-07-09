@@ -1,0 +1,78 @@
+{
+  "uri": "/api/*",
+  "name": "echo",
+  "plugins": {
+    "openid-connect": {
+      "accept_none_alg": false,
+      "accept_unsupported_alg": true,
+      "access_token_expires_leeway": 0,
+      "access_token_in_authorization_header": false,
+      "authorization_endpoint": "http://127.0.0.1:4444/oauth2/auth",
+      "bearer_only": false,
+      "client_id": "b286e90e-bd01-4af9-baec-a62f5a975a59",
+      "client_jwt_assertion_expires_in": 60,
+      "client_secret": "9Kli6nxFSRBVdTwO1I4B8MluL09pHR7KJW2H3IcXEX8=",
+      "discovery": "http://hydra:4444/.well-known/openid-configuration",
+      "end_session_endpoint": "http://127.0.0.1:4444/oauth2/sessions/logout",
+      "force_reauthorize": false,
+      "iat_slack": 120,
+      "introspection_endpoint": "http://hydra:4445/oauth2/introspect",
+      "introspection_endpoint_auth_method": "client_secret_basic",
+      "introspection_interval": 0,
+      "jwk_expires_in": 86400,
+      "jwks_uri": "http://hydra:4444/.well-known/jwks.json",
+      "jwt_verification_cache_ignore": false,
+      "logout_path": "/logout",
+      "realm": "apisix",
+      "redirect_uri": "http://localhost:9080/callback",
+      "renew_access_token_on_expiry": true,
+      "revoke_tokens_on_logout": false,
+      "scope": "openid offline_access",
+      "session": {
+        "secret": "change-me-to-a-very-secure-secret"
+      },
+      "set_access_token_header": true,
+      "set_id_token_header": true,
+      "set_refresh_token_header": false,
+      "set_userinfo_header": true,
+      "ssl_verify": false,
+      "timeout": 3,
+      "token_endpoint": "http://hydra:4444/oauth2/token",
+      "token_endpoint_auth_method": "client_secret_basic",
+      "unauth_action": "auth",
+      "use_discovery": false,
+      "use_nonce": false,
+      "use_pkce": false,
+      "userinfo_endpoint": "http://hydra:4444/userinfo"
+    },
+    "proxy-rewrite": {
+      "regex_uri": [
+        "^/api/(.*)",
+        "/$1"
+      ]
+    }
+  },
+  "upstream": {
+    "nodes": [
+      {
+        "host": "echo",
+        "port": 3001,
+        "weight": 1
+      }
+    ],
+    "timeout": {
+      "connect": 6,
+      "send": 6,
+      "read": 6
+    },
+    "type": "roundrobin",
+    "scheme": "http",
+    "pass_host": "pass",
+    "keepalive_pool": {
+      "idle_timeout": 60,
+      "requests": 1000,
+      "size": 320
+    }
+  },
+  "status": 1
+}

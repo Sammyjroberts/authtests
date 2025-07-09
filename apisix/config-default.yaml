@@ -1,0 +1,18 @@
+deployment:
+  role: traditional
+  role_traditional:
+    config_provider: etcd
+  
+  etcd:
+    host:
+      - "http://etcd:2379"
+      - "http://localhost:2379"
+    prefix: "/apisix"
+    timeout: 30
+    startup_retry: 2
+    user: ""
+    password: ""
+
+apisix:
+  node_listen: 9080
+  enable_ipv6: false
