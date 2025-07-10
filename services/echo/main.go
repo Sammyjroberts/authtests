@@ -29,6 +29,13 @@ func NewEcho(keto *providers.KetoClient, logger *zap.Logger) *echo.Echo {
 		return c.JSON(http.StatusOK, map[string]string{"message": "pong"})
 	})
 
+	// Auth check endpoint that redirects to frontend
+	e.GET("/auth-check", func(c echo.Context) error {
+		// This endpoint is used to trigger authentication
+		// After auth, it redirects to the frontend
+		return c.Redirect(http.StatusFound, "http://localhost:5173")
+	})
+
 	// echo every request back to the caller (public)
 	e.Any("/echo", func(c echo.Context) error {
 		var body map[string]any

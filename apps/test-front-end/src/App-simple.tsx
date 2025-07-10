@@ -90,7 +90,7 @@ const App: React.FC = () => {
       }}>
         <div style={{ marginBottom: '15px' }}>
           <button
-            onClick={() => window.location.href = 'http://localhost:9080/api/ping'}
+            onClick={() => window.location.href = 'http://localhost:9080/api/auth-check'}
             style={{
               padding: '10px 20px',
               backgroundColor: '#28a745',
