@@ -4,8 +4,12 @@ log:
   level: debug
 
 namespaces:
-  - name: app
+  - name: files
     id: 1
+  - name: groups
+    id: 2
+  - name: organizations
+    id: 3
 
 serve:
   read:

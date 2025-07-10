@@ -6,6 +6,8 @@ import (
 	"os"
 	"time"
 
+	"echo/middleware"
+	"echo/providers"
 	"github.com/labstack/echo/v4"
 	"go.uber.org/fx"
 	"go.uber.org/zap"
@@ -19,15 +21,15 @@ func NewLogger() (*zap.Logger, error) {
 }
 
 // NewEcho sets up the Echo engine and basic routes.
-func NewEcho() *echo.Echo {
+func NewEcho(keto *providers.KetoClient, logger *zap.Logger) *echo.Echo {
 	e := echo.New()
 
-	// health‑check
+	// Public routes (no auth required)
 	e.GET("/ping", func(c echo.Context) error {
 		return c.JSON(http.StatusOK, map[string]string{"message": "pong"})
 	})
 
-	// echo every request back to the caller
+	// echo every request back to the caller (public)
 	e.Any("/echo", func(c echo.Context) error {
 		var body map[string]any
 		// Ignore bind errors for non‑JSON payloads.
@@ -39,6 +41,135 @@ func NewEcho() *echo.Echo {
 			"headers": c.Request().Header,
 			"query":   c.QueryParams(),
 			"body":    body,
+		})
+	})
+
+	// Protected routes - Files namespace
+	filesGroup := e.Group("/files")
+
+	// View files - requires "view" permission
+	filesGroup.GET("/:id", func(c echo.Context) error {
+		fileID := c.Param("id")
+		return c.JSON(http.StatusOK, map[string]any{
+			"message": "File retrieved successfully",
+			"file_id": fileID,
+			"action":  "view",
+		})
+	}, middleware.RequirePermission(keto, logger, middleware.AuthConfig{
+		Namespace: "files",
+		Relation:  "viewers",
+	}))
+
+	// Edit files - requires "edit" permission
+	filesGroup.PUT("/:id", func(c echo.Context) error {
+		fileID := c.Param("id")
+		var body map[string]any
+		_ = c.Bind(&body)
+
+		return c.JSON(http.StatusOK, map[string]any{
+			"message": "File updated successfully",
+			"file_id": fileID,
+			"action":  "edit",
+			"data":    body,
+		})
+	}, middleware.RequirePermission(keto, logger, middleware.AuthConfig{
+		Namespace: "files",
+		Relation:  "owners",
+	}))
+
+	// Delete files - requires "delete" permission
+	filesGroup.DELETE("/:id", func(c echo.Context) error {
+		fileID := c.Param("id")
+		return c.JSON(http.StatusOK, map[string]any{
+			"message": "File deleted successfully",
+			"file_id": fileID,
+			"action":  "delete",
+		})
+	}, middleware.RequirePermission(keto, logger, middleware.AuthConfig{
+		Namespace: "files",
+		Relation:  "owners",
+	}))
+
+	// Protected routes - Groups namespace
+	groupsGroup := e.Group("/groups")
+
+	// View groups - requires "view" permission
+	groupsGroup.GET("/:id", func(c echo.Context) error {
+		groupID := c.Param("id")
+		return c.JSON(http.StatusOK, map[string]any{
+			"message": "Group retrieved successfully",
+			"group_id": groupID,
+			"action":   "view",
+		})
+	}, middleware.RequirePermission(keto, logger, middleware.AuthConfig{
+		Namespace: "groups",
+		Relation:  "members",
+	}))
+
+	// Add member to group - requires "add_member" permission
+	groupsGroup.POST("/:id/members", func(c echo.Context) error {
+		groupID := c.Param("id")
+		var body map[string]any
+		_ = c.Bind(&body)
+
+		return c.JSON(http.StatusOK, map[string]any{
+			"message":  "Member added successfully",
+			"group_id": groupID,
+			"action":   "add_member",
+			"member":   body,
+		})
+	}, middleware.RequirePermission(keto, logger, middleware.AuthConfig{
+		Namespace: "groups",
+		Relation:  "admins",
+	}))
+
+	// Organizations namespace
+	orgsGroup := e.Group("/organizations")
+
+	// View organization - requires "view" permission
+	orgsGroup.GET("/:id", func(c echo.Context) error {
+		orgID := c.Param("id")
+		return c.JSON(http.StatusOK, map[string]any{
+			"message": "Organization retrieved successfully",
+			"org_id":  orgID,
+			"action":  "view",
+		})
+	}, middleware.RequirePermission(keto, logger, middleware.AuthConfig{
+		Namespace: "organizations",
+		Relation:  "members",
+	}))
+
+	// Permission management endpoints
+	permsGroup := e.Group("/permissions")
+
+	// Check permission (public but requires auth headers)
+	permsGroup.POST("/check", func(c echo.Context) error {
+		var req struct {
+			Namespace string `json:"namespace"`
+			Object    string `json:"object"`
+			Relation  string `json:"relation"`
+		}
+
+		if err := c.Bind(&req); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		}
+
+		userID := middleware.GetUserIDFromContext(c)
+		if userID == "" {
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "no user ID found"})
+		}
+
+		allowed, err := keto.CheckPermission(c.Request().Context(), req.Namespace, req.Object, req.Relation, userID)
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "permission check failed"})
+		}
+
+		return c.JSON(http.StatusOK, map[string]any{
+			"allowed":   allowed,
+			"namespace": req.Namespace,
+			"object":    req.Object,
+			"relation":  req.Relation,
+			"subject":   userID,
 		})
 	})
 
@@ -95,6 +226,7 @@ func main() {
 	fx.New(
 		fx.Provide(
 			NewLogger,
+			providers.NewKetoClient,
 			NewEcho,
 		),
 		fx.Invoke(startHTTP),

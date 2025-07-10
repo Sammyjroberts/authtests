@@ -1,0 +1,70 @@
+[
+  {
+    "namespace": "organizations",
+    "object": "acme-corp",
+    "relation": "owners",
+    "subject_id": "a25c9c3e-f2d3-4225-b17f-de8c42d27109"
+  },
+  {
+    "namespace": "organizations",
+    "object": "acme-corp",
+    "relation": "admins",
+    "subject_id": "a25c9c3e-f2d3-4225-b17f-de8c42d27109"
+  },
+  {
+    "namespace": "organizations",
+    "object": "acme-corp",
+    "relation": "members",
+    "subject_id": "a25c9c3e-f2d3-4225-b17f-de8c42d27109"
+  },
+  {
+    "namespace": "groups",
+    "object": "developers",
+    "relation": "organizations",
+    "subject_set": {
+      "namespace": "organizations",
+      "object": "acme-corp",
+      "relation": "..."
+    }
+  },
+  {
+    "namespace": "groups",
+    "object": "developers",
+    "relation": "admins",
+    "subject_id": "a25c9c3e-f2d3-4225-b17f-de8c42d27109"
+  },
+  {
+    "namespace": "groups",
+    "object": "developers",
+    "relation": "members",
+    "subject_id": "a25c9c3e-f2d3-4225-b17f-de8c42d27109"
+  },
+  {
+    "namespace": "files",
+    "object": "project-readme",
+    "relation": "owners",
+    "subject_id": "a25c9c3e-f2d3-4225-b17f-de8c42d27109"
+  },
+  {
+    "namespace": "files",
+    "object": "project-readme",
+    "relation": "viewers",
+    "subject_set": {
+      "namespace": "groups",
+      "object": "developers",
+      "relation": "members"
+    }
+  },
+  {
+    "namespace": "files",
+    "object": "secret-config",
+    "relation": "owners",
+    "subject_id": "a25c9c3e-f2d3-4225-b17f-de8c42d27109"
+  },
+  {
+    "namespace": "files",
+    "object": "secret-config",
+    "relation": "viewers",
+    "subject_id": "a25c9c3e-f2d3-4225-b17f-de8c42d27109"
+  }
+]

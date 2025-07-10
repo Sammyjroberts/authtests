@@ -1,0 +1,94 @@
+// Keto Ory Permissions Language (OPL) configuration
+// This file defines the relations and permissions for our authorization model
+
+// Files namespace - for managing file permissions
+class File implements Namespace {
+    related: {
+        owners: User[]
+        parents: (File | Group)[]
+        viewers: (User | SubjectSet<Group, "members">)[]
+    }
+
+    permits = {
+        view: (ctx: Context): boolean =>
+            this.related.viewers.includes(ctx.subject) ||
+            this.related.owners.includes(ctx.subject) ||
+            this.related.parents.traverse((p) => p.permits.view(ctx))
+
+        edit: (ctx: Context): boolean =>
+            this.related.owners.includes(ctx.subject) ||
+            this.related.parents.traverse((p) => p.permits.edit(ctx))
+
+        delete: (ctx: Context): boolean =>
+            this.related.owners.includes(ctx.subject)
+
+        share: (ctx: Context): boolean =>
+            this.related.owners.includes(ctx.subject)
+    }
+}
+
+// Groups namespace - for managing group permissions
+class Group implements Namespace {
+    related: {
+        members: User[]
+        admins: User[]
+        organizations: Organization[]
+    }
+
+    permits = {
+        view: (ctx: Context): boolean =>
+            this.related.members.includes(ctx.subject) ||
+            this.related.admins.includes(ctx.subject)
+
+        edit: (ctx: Context): boolean =>
+            this.related.admins.includes(ctx.subject)
+
+        delete: (ctx: Context): boolean =>
+            this.related.admins.includes(ctx.subject)
+
+        add_member: (ctx: Context): boolean =>
+            this.related.admins.includes(ctx.subject)
+
+        remove_member: (ctx: Context): boolean =>
+            this.related.admins.includes(ctx.subject)
+    }
+}
+
+// Organizations namespace - for managing organization-level permissions
+class Organization implements Namespace {
+    related: {
+        owners: User[]
+        admins: User[]
+        members: (User | SubjectSet<Group, "members">)[]
+    }
+
+    permits = {
+        view: (ctx: Context): boolean =>
+            this.related.members.includes(ctx.subject) ||
+            this.related.admins.includes(ctx.subject) ||
+            this.related.owners.includes(ctx.subject)
+
+        edit: (ctx: Context): boolean =>
+            this.related.admins.includes(ctx.subject) ||
+            this.related.owners.includes(ctx.subject)
+
+        delete: (ctx: Context): boolean =>
+            this.related.owners.includes(ctx.subject)
+
+        create_group: (ctx: Context): boolean =>
+            this.related.admins.includes(ctx.subject) ||
+            this.related.owners.includes(ctx.subject)
+
+        manage_members: (ctx: Context): boolean =>
+            this.related.admins.includes(ctx.subject) ||
+            this.related.owners.includes(ctx.subject)
+    }
+}
+
+// User is a subject type
+class User implements Namespace {}
+
+// Context is provided by Keto
+class Context {
+    subject: User
+}
