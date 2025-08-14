@@ -177,22 +177,6 @@ const App: React.FC = () => {
         ))}
       </div>
 
-      <div style={{
-        marginTop: '40px',
-        padding: '20px',
-        backgroundColor: '#f8f9fa',
-        borderRadius: '8px'
-      }}>
-        <h3>How Cookie Authentication Works</h3>
-        <ol>
-          <li><strong>Click Login</strong> → Redirects to APISIX → Kratos/Hydra login flow</li>
-          <li><strong>After successful login</strong> → Secure httpOnly cookie is set</li>
-          <li><strong>API calls</strong> → Cookie automatically included, APISIX adds user headers</li>
-          <li><strong>Echo service</strong> → Receives user identity from APISIX headers</li>
-          <li><strong>Keto authorization</strong> → Checks permissions based on user ID</li>
-        </ol>
-        <p><strong>Security Benefits:</strong> Cookies are httpOnly (XSS protection) and handled automatically by the browser.</p>
-      </div>
     </div>
   );
 };

@@ -1,0 +1,109 @@
+{
+  "description": "APISIX OIDC Configuration - Apply using APISIX Admin API",
+  "admin_api": {
+    "endpoint": "http://localhost:9091",
+    "api_key": "edd1c9f034335f136f87ad84b625c8f1"
+  },
+  "routes": [
+    {
+      "id": "1",
+      "uri": "/*",
+      "upstream": {
+        "type": "roundrobin",
+        "nodes": {
+          "httpbin.org:80": 1
+        },
+        "scheme": "http"
+      },
+      "plugins": {
+        "openid-connect": {
+          "client_id": "b286e90e-bd01-4af9-baec-a62f5a975a59",
+          "client_secret": "ndi_kHCFlDH_3e~IaKZWZ9JcjY",
+          "discovery": "http://hydra:4444/.well-known/openid-configuration",
+          "authorization_endpoint": "http://127.0.0.1:4444/oauth2/auth",
+          "token_endpoint": "http://hydra:4444/oauth2/token",
+          "userinfo_endpoint": "http://hydra:4444/userinfo",
+          "introspection_endpoint": "http://hydra:4445/oauth2/introspect",
+          "jwks_uri": "http://hydra:4444/.well-known/jwks.json",
+          "end_session_endpoint": "http://127.0.0.1:4444/oauth2/sessions/logout",
+          "redirect_uri": "http://localhost:9080/callback",
+          "post_logout_redirect_uri": "http://localhost:5173",
+          "logout_path": "/logout",
+          "scope": "openid offline_access",
+          "realm": "apisix",
+          "session": {
+            "secret": "change-me-to-a-very-secure-secret"
+          },
+          "ssl_verify": false,
+          "bearer_only": false,
+          "use_discovery": false,
+          "set_access_token_header": true,
+          "set_id_token_header": true,
+          "set_userinfo_header": true,
+          "set_refresh_token_header": false,
+          "renew_access_token_on_expiry": true,
+          "token_endpoint_auth_method": "client_secret_basic",
+          "introspection_endpoint_auth_method": "client_secret_basic",
+          "timeout": 3
+        },
+        "proxy-rewrite": {
+          "regex_uri": ["^/api/(.*)", "/$1"]
+        },
+        "cors": {
+          "allow_origins": "http://localhost:5173",
+          "allow_methods": "GET,POST,PUT,DELETE,OPTIONS",
+          "allow_headers": "DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization",
+          "expose_headers": "Content-Length,Content-Range",
+          "allow_credential": true,
+          "max_age": 5
+        }
+      }
+    },
+    {
+      "id": "574654078991205061",
+      "uri": "/api/*",
+      "upstream": {
+        "type": "roundrobin",
+        "nodes": {
+          "echo:3001": 1
+        },
+        "scheme": "http"
+      },
+      "plugins": {
+        "openid-connect": {
+          "client_id": "b286e90e-bd01-4af9-baec-a62f5a975a59",
+          "client_secret": "DtUdLqjeR3uCuzajnE8Y13qZ+R4b+fINqcfiaK5p2/cNb0PjHB6Ty2gLy8oWCigf",
+          "discovery": "http://hydra:4444/.well-known/openid-configuration",
+          "redirect_uri": "http://localhost:9080/callback",
+          "logout_path": "/logout",
+          "scope": "openid offline_access",
+          "realm": "apisix",
+          "session": {
+            "secret": "change-me-to-a-very-secure-secret"
+          },
+          "ssl_verify": false,
+          "bearer_only": false,
+          "set_access_token_header": true,
+          "set_id_token_header": true,
+          "set_userinfo_header": true,
+          "set_refresh_token_header": false,
+          "renew_access_token_on_expiry": true,
+          "token_endpoint_auth_method": "client_secret_basic",
+          "introspection_endpoint_auth_method": "client_secret_basic",
+          "timeout": 3
+        },
+        "proxy-rewrite": {
+          "regex_uri": ["^/api/(.*)", "/$1"]
+        },
+        "cors": {
+          "allow_origins": "http://localhost:5173",
+          "allow_methods": "GET,POST,PUT,DELETE,OPTIONS,HEAD,PATCH",
+          "allow_headers": "Authorization,Content-Type,X-Auth-Request-Subject,X-Auth-Request-Email,X-Auth-Request-User",
+          "expose_headers": "Authorization",
+          "allow_credential": true,
+          "max_age": 3600
+        }
+      }
+    }
+  ]
+}

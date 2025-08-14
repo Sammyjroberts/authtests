@@ -178,10 +178,6 @@ services:
   echo:
     build:
       context: ./services/echo # go.mod + main.go live here
-    # If you want to reuse the local binary instead of building, replace the
-    # above 'build:' block with:
-    # image: echo-test:latest
-    # and build it once with `docker build -t echo-test ./echo`
     ports:
       - "3001:3001" # expose to host for easy curl tests
     environment:
